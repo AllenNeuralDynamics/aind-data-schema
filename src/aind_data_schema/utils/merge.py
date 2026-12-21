@@ -108,11 +108,16 @@ def merge_notes(notes1: Optional[str], notes2: Optional[str]) -> Optional[str]:
 
 
 def merge_coordinate_systems(cs1: Optional[Any], cs2: Optional[Any]) -> Optional[Any]:
-    """Merge two coordinate system strings"""
+    """Merge identical systems; for differing names, use uppercase origin and concatenated axis names."""
 
     if cs1 and cs2:
-        if cs1 != cs2:
+        if cs1.model_copy(update={"name": cs2.name}) != cs2:
             raise ValueError(f"Cannot merge differing coordinate systems: '{cs1.name}' and '{cs2.name}'")
-        return cs1
+        if cs1.name == cs2.name:
+            return cs1
+        origin = cs1.origin if isinstance(cs1.origin, str) else cs1.origin.name
+        origin_name = origin.upper().replace(" ", "_")
+        axis_names = "".join(axis.name.upper() for axis in cs1.axes)
+        return cs1.model_copy(update={"name": f"{origin_name}_{axis_names}"})
     else:
         return cs1 if cs1 else cs2

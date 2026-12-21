@@ -803,6 +803,19 @@ class ProceduresTests(unittest.TestCase):
         self.assertEqual(combined.global_coordinate_system, CoordinateSystemLibrary.BREGMA_ARI)
         self.assertEqual(len(combined.subject_procedures), 0)  # Both started with empty procedures
 
+    def test_procedures_addition_coordinate_system_names(self):
+        """Merge procedures whose otherwise identical coordinate systems have different names."""
+        first = CoordinateSystemLibrary.BREGMA_ARI.model_copy(update={"name": "first"})
+        second = first.model_copy(update={"name": "second"})
+        p1 = Procedures(subject_id="12345", global_coordinate_system=first)
+        p2 = Procedures(subject_id="12345", global_coordinate_system=second)
+
+        combined = p1 + p2
+
+        self.assertEqual(combined.global_coordinate_system.name, "BREGMA_APMLSI")
+        self.assertEqual(p1.global_coordinate_system.name, "first")
+        self.assertEqual(p2.global_coordinate_system.name, "second")
+
 
 if __name__ == "__main__":
     unittest.main()
