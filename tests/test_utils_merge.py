@@ -3,6 +3,9 @@
 import unittest
 from unittest.mock import Mock
 
+from aind_data_schema_models.mouse_anatomy import MouseAnatomy
+from aind_data_schema_models.units import SizeUnit
+
 from aind_data_schema.components.coordinates import CoordinateSystemLibrary
 from aind_data_schema.utils.merge import (
     merge_notes,
@@ -233,6 +236,35 @@ class MergeCSTests(unittest.TestCase):
 
         with self.assertRaises(ValueError):
             merge_coordinate_systems(self.CSA, self.CSB)
+
+    def test_different_names_same_coordinates(self):
+        """Merge equivalent systems without mutating either input."""
+        first = self.CSA.model_copy(update={"name": "first"})
+        second = self.CSA.model_copy(update={"name": "second"})
+
+        for left, right in ((first, second), (second, first)):
+            with self.subTest(left=left.name):
+                result = merge_coordinate_systems(left, right)
+                self.assertEqual(result.name, "BREGMA_APMLSI")
+                self.assertEqual(result.model_dump(exclude={"name"}), self.CSA.model_dump(exclude={"name"}))
+
+        self.assertEqual(first.name, "first")
+        self.assertEqual(second.name, "second")
+
+    def test_different_names_with_anatomy_origin(self):
+        """Use an anatomy origin's name in the merged system."""
+        first = self.CSA.model_copy(update={"name": "first", "origin": MouseAnatomy.FRONTONASAL_SUTURE})
+        second = first.model_copy(update={"name": "second"})
+
+        result = merge_coordinate_systems(first, second)
+        self.assertEqual(result.name, "FRONTONASAL_SUTURE_APMLSI")
+
+    def test_same_name_with_different_units(self):
+        """Reject systems that differ in a field other than their name."""
+        other = self.CSA.model_copy(update={"axis_unit": SizeUnit.UM.value})
+
+        with self.assertRaises(ValueError):
+            merge_coordinate_systems(self.CSA, other)
 
 
 class MergeProcessGraphTests(unittest.TestCase):
